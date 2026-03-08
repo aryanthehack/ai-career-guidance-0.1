@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Career Assistant</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #0f2027, #203a43, #2c5364);
+    color: white;
+}
+
+.container {
+    width: 90%;
+    max-width: 1100px;
+    margin: auto;
+    padding: 30px 0;
+}
+
+h1 {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+textarea {
+    width: 100%;
+    padding: 15px;
+    border-radius: 10px;
+    border: none;
+    font-size: 16px;
+    resize: none;
+    height: 120px;
+}
+
+button {
+    margin-top: 15px;
+    padding: 12px 25px;
+    border: none;
+    border-radius: 25px;
+    background: #00c6ff;
+    color: black;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #00ffcc;
+}
+
+.card {
+    background: rgba(255,255,255,0.08);
+    padding: 20px;
+    border-radius: 15px;
+    margin-top: 20px;
+}
+
+.progress-bar {
+    background: rgba(255,255,255,0.2);
+    border-radius: 10px;
+    height: 20px;
+    margin-top: 10px;
+}
+
+.progress-fill {
+    height: 100%;
+    border-radius: 10px;
+    width: 0%;
+    transition: 1s ease;
+}
+
+.eng { background: #00ffcc; }
+.med { background: #ff6b6b; }
+.gov { background: #ffd93d; }
+
+.timeline-item {
+    padding: 10px;
+    border-left: 3px solid #00ffcc;
+    margin: 10px 0;
+}
+
+    .loading {
+    display: none;
+    text-align: center;
+    margin-top: 20px;
+}
+
+/* Microphone Button Styles */
+.input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.input-wrapper textarea {
+    flex: 1;
+}
+
+.mic-btn {
+    margin-top: 0;
+    padding: 15px 20px;
+    border: none;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #1a1a2e, #16213e);
+    color: #666;
+    font-size: 24px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 60px;
+    height: 60px;
+}
+
+.mic-btn:hover {
+    transform: scale(1.1);
+    box-shadow: 0 6px 20px rgba(0, 198, 255, 0.3);
+}
+
+.mic-btn.recording {
+    background: linear-gradient(145deg, #ff4757, #c0392b);
+    color: white;
+    animation: pulse 1.5s infinite;
+    box-shadow: 0 0 30px rgba(255, 71, 87, 0.6);
+}
+
+.mic-btn.listening {
+    background: linear-gradient(145deg, #ff6b6b, #ee5a5a);
+    color: white;
+    animation: pulse 1s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(255, 71, 87, 0.7);
+    }
+    50% {
+        transform: scale(1.05);
+        box-shadow: 0 0 20px 10px rgba(255, 71, 87, 0);
+    }
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(255, 71, 87, 0);
+    }
+}
+
+.mic-status {
+    font-size: 12px;
+    color: #00c6ff;
+    margin-top: 5px;
+    text-align: left;
+    min-height: 20px;
+}
+
+.mic-btn.recording + .mic-status {
+    color: #ff6b6b;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>AI Career Assistant Dashboard</h1>
+
+    <div class="input-wrapper">
+        <textarea id="userInput" placeholder="Describe your interests, class, goals..."></textarea>
+        <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Click to start/stop voice input">🎤</button>
+    </div>
+    <div class="mic-status" id="micStatus"></div>
+    <button onclick="analyze()">Analyze Career</button>
+
+    <div class="loading" id="loading">Analyzing... Please wait...</div>
+
+    <!-- Career Summary -->
+    <div class="card">
+        <h2>Career Summary</h2>
+        <div id="careerSummary"></div>
+    </div>
+
+    <!-- Career Options -->
+    <div id="careerOptions"></div>
+
+    <!-- Skill Gap -->
+    <div class="card">
+        <h2>Key Skills Required</h2>
+        <div id="skillGap"></div>
+    </div>
+
+    <!-- Roadmap Timeline -->
+    <div class="card">
+        <h2>Step-by-Step Roadmap</h2>
+        <div id="timeline"></div>
+    </div>
+
+    <!-- Fit Score -->
+    <div class="card">
+        <h2>Career Fit Scores</h2>
+
+        Engineering
+        <div class="progress-bar">
+            <div id="engScore" class="progress-fill eng"></div>
+        </div>
+
+        Medical
+        <div class="progress-bar">
+            <div id="medScore" class="progress-fill med"></div>
+        </div>
+
+        Government
+        <div class="progress-bar">
+            <div id="govScore" class="progress-fill gov"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Speech Recognition Variables
+let recognition = null;
+let isRecording = false;
+
+// Check if browser supports speech recognition
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = function() {
+        isRecording = true;
+        document.getElementById('micBtn').classList.add('recording');
+        document.getElementById('micStatus').textContent = '🎙️ Listening... Speak now!';
+    };
+
+    recognition.onresult = function(event) {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) {
+                transcript += event.results[i][0].transcript;
+            }
+        }
+        if (transcript) {
+            const textarea = document.getElementById('userInput');
+            textarea.value += (textarea.value ? ' ' : '') + transcript;
+            document.getElementById('micStatus').textContent = '✓ Recognized: ' + transcript;
+        }
+    };
+
+    recognition.onerror = function(event) {
+        console.error('Speech recognition error:', event.error);
+        document.getElementById('micStatus').textContent = 'Error: ' + event.error;
+        stopRecording();
+    };
+
+    recognition.onend = function() {
+        stopRecording();
+    };
+} else {
+    document.getElementById('micStatus').textContent = 'Speech recognition not supported in this browser. Try Chrome or Edge.';
+}
+
+function toggleMic() {
+    if (!SpeechRecognition) {
+        alert('Speech recognition is not supported in this browser. Please use Chrome or Edge.');
+        return;
+    }
+
+    if (isRecording) {
+        stopRecording();
+    } else {
+        startRecording();
+    }
+}
+
+function startRecording() {
+    try {
+        recognition.start();
+    } catch (e) {
+        console.error('Error starting recognition:', e);
+    }
+}
+
+function stopRecording() {
+    if (recognition && isRecording) {
+        recognition.stop();
+        isRecording = false;
+        document.getElementById('micBtn').classList.remove('recording');
+        if (document.getElementById('micStatus').textContent === '🎙️ Listening... Speak now!') {
+            document.getElementById('micStatus').textContent = 'Microphone stopped';
+        }
+    }
+}
+
+function analyze() {
+    const message = document.getElementById("userInput").value;
+    const loading = document.getElementById("loading");
+
+    if (!message) {
+        alert("Please enter something first.");
+        return;
+    }
+
+    loading.style.display = "block";
+
+    fetch("/ask", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({message: message})
+    })
+    .then(response => response.json())
+    .then(data => {
+        loading.style.display = "none";
+
+        // Career Summary
+        document.getElementById("careerSummary").innerHTML =
+            `<p>${data.summary}</p>`;
+
+        // Career Options Cards
+        let optionsHTML = "";
+        data.careers.forEach(career => {
+            optionsHTML += `
+            <div class="card">
+                <h2>${career.name}</h2>
+                <p><strong>Why Suitable:</strong> ${career.why}</p>
+                <p><strong>Future Scope:</strong> ${career.future_scope}</p>
+            </div>
+            `;
+        });
+        document.getElementById("careerOptions").innerHTML = optionsHTML;
+
+        // Skills (First Career Example)
+        let skillsHTML = "";
+        data.careers[0].skills.forEach(skill => {
+            skillsHTML += `<div>• ${skill}</div>`;
+        });
+        document.getElementById("skillGap").innerHTML = skillsHTML;
+
+        // Timeline (First Career Example)
+        let timelineHTML = "";
+        data.careers[0].roadmap.forEach(step => {
+            timelineHTML += `<div class="timeline-item">${step}</div>`;
+        });
+        document.getElementById("timeline").innerHTML = timelineHTML;
+
+        // Scores
+        document.getElementById("engScore").style.width =
+            data.fit_scores.engineering + "%";
+
+        document.getElementById("medScore").style.width =
+            data.fit_scores.medical + "%";
+
+        document.getElementById("govScore").style.width =
+            data.fit_scores.government + "%";
+    })
+    .catch(error => {
+        loading.style.display = "none";
+        alert("Error occurred. Check backend.");
+        console.error(error);
+    });
+}
+</script>
+
+</body>
+</html>

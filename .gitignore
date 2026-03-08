@@ -1,0 +1,30 @@
+# Firebase credentials
+firebase-service-account.json
+
+# User data
+user_data.json
+
+# Environment variables
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+firebase-service-account.json
+user_data.json
